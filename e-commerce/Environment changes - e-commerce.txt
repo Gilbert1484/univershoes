@@ -1,0 +1,17 @@
+# Modifications de l’environnement du terminal
+
+## Extension : vscode.git
+
+Active les fonctionnalités suivantes : git auth provider
+
+- `GIT_ASKPASS=c:\Users\USER\AppData\Local\Programs\Microsoft VS Code\resources\app\extensions\git\dist\askpass.sh`
+- `VSCODE_GIT_ASKPASS_NODE=C:\Users\USER\AppData\Local\Programs\Microsoft VS Code\Code.exe`
+- `VSCODE_GIT_ASKPASS_EXTRA_ARGS=`
+- `VSCODE_GIT_ASKPASS_MAIN=c:\Users\USER\AppData\Local\Programs\Microsoft VS Code\resources\app\extensions\git\dist\askpass-main.js`
+- `VSCODE_GIT_IPC_HANDLE=\\.\pipe\vscode-git-8682dbe41a-sock`
+
+## Extension : GitHub.copilot-chat
+
+Enables use of the `copilot-debug` command in the terminal.
+
+- `PATH=${env:PATH};c:\Users\USER\AppData\Roaming\Code\User\globalStorage\github.copilot-chat\debugCommand`

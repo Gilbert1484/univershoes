@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validation du panier</title>
+    <style>
+        body{font-family:Arial, sans-serif;background:#f4f4f4;margin:0;padding:20px}
+        .card{background:#fff;padding:20px;border-radius:8px;max-width:700px;margin:20px auto;box-shadow:0 0 10px rgba(0,0,0,.08)}
+        label{display:block;margin-top:10px}
+        input,select{width:100%;padding:8px;margin-top:6px}
+        button{margin-top:12px;padding:10px 14px;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer}
+        .info{background:#eef;padding:10px;border-radius:6px;margin-top:12px}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Validation du panier</h2>
+        <p>Articles dans le panier :</p>
+        <ul id="cart-items">
+            <li>Nike Air Max — 10.000 francs CFA</li>
+            <li>Adidas Ultraboost — 10.000 francs CFA</li>
+        </ul>
+        <p>Total : <strong id="total">20.000</strong> francs CFA</p>
+
+        <label for="provider">Choisir le prestataire</label>
+        <select id="provider">
+            <option value="orange">Orange Money</option>
+            <option value="wave">Wave</option>
+        </select>
+
+        <label for="phone">Numéro de téléphone (format international recommandé)</label>
+        <input id="phone" placeholder="Ex: 221770000000" />
+
+        <button id="pay">Payer maintenant</button>
+
+        <div id="result" class="info" style="display:none"></div>
+    </div>
+
+    <script>
+    const payBtn = document.getElementById('pay');
+    const result = document.getElementById('result');
+
+    function show(msg, success){
+        result.style.display = 'block';
+        result.style.background = success ? '#e6ffed' : '#fff3cd';
+        result.textContent = msg;
+    }
+
+    payBtn.onclick = async ()=>{
+        const provider = document.getElementById('provider').value;
+        const phone = document.getElementById('phone').value.trim();
+        const amount = 20000; // en francs CFA
+
+        if(!phone){ show('Veuillez entrer un numéro de téléphone valide.', false); return }
+
+        show('Initiation du paiement…', false);
+
+        try{
+            // Détecte si la page est ouverte via file:// (cause fréquente d'erreur réseau)
+            if(window.location.protocol === 'file:'){
+                show('Page ouverte localement (file://). Lancez le serveur avec `npm start` et ouvrez http://localhost:3000/checkout.html', false);
+                return;
+            }
+
+            const resp = await fetch('/api/create-payment', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({provider, phone, amount, cart:[{name:'Nike Air Max',price:10000},{name:'Adidas Ultraboost',price:10000}]})
+            });
+
+            // Essayer de parser le JSON mais gérer proprement les réponses non-JSON ou vides
+            let data = null;
+            try{
+                // si le serveur répond sans body, resp.json() lance une exception
+                data = await resp.json();
+            }catch(parseErr){
+                const text = await resp.text().catch(()=>null);
+                const statusInfo = resp.status ? `status=${resp.status}` : '';
+                show(`Réponse serveur inattendue (${statusInfo}). Contenu: ${text || '<vide>'}. Assurez-vous d'avoir démarré le serveur (npm start).`, false);
+                return;
+            }
+
+            if(!resp.ok){ show(data.error||'Erreur lors de la création du paiement', false); return }
+
+            // Instruction / redirection
+            if(data.paymentUrl){
+                show('Suivez les instructions du prestataire dans la nouvelle fenêtre. Vérification en cours…', false);
+                window.open(data.paymentUrl, '_blank');
+            } else if(data.instruction){
+                show(data.instruction, false);
+            }
+
+            // Polling pour vérifier le statut
+            const paymentId = data.paymentId;
+            let attempts = 0;
+            const interval = setInterval(async ()=>{
+                attempts++;
+                const r = await fetch('/api/verify/'+paymentId);
+                let s = null;
+                try{ s = await r.json(); }catch(e){ show('Erreur lors de la vérification du paiement : réponse non valide du serveur', false); clearInterval(interval); return }
+                if(s.status === 'success'){
+                    clearInterval(interval);
+                    show('Paiement réussi. Merci !', true);
+                } else if(s.status === 'failed'){
+                    clearInterval(interval);
+                    show('Paiement échoué. Veuillez réessayer.', false);
+                } else if(attempts > 40){ // ~2 minutes
+                    clearInterval(interval);
+                    show('Délai dépassé. Vérifiez votre paiement sur votre téléphone.', false);
+                }
+            }, 3000);
+
+        }catch(err){
+            show('Erreur réseau ou serveur : '+err.message, false);
+        }
+    }
+    </script>
+</body>
+</html>
